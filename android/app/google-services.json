@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "103579903744",
+    "project_id": "last-dance-c0d7f",
+    "storage_bucket": "last-dance-c0d7f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:103579903744:android:5901643b5eb1203999b5e5",
+        "android_client_info": {
+          "package_name": "com.example.last_dance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwJy8X7IqyppBHutqr0COVv5BL2h2qe5U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

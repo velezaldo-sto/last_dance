@@ -1,0 +1,287 @@
+rules_version = '2';
+
+// =====================================================================
+//  Last Dance (Survivor Premier League) — Reglas de seguridad de Cloud Firestore
+//  Todo lo que no esté permitido explícitamente aquí queda DENEGADO.
+//  v2: catálogo de equipos en servidor, jornadaPL, leagueNombre en invites,
+//      no se abre una jornada si la anterior no está resuelta.
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------
+    // Funciones base
+    // ---------------------------------------------------------------
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+
+    function leagueDoc(L) { return get(/databases/$(database)/documents/leagues/$(L)).data; }
+    function leagueAfter(L) { return getAfter(/databases/$(database)/documents/leagues/$(L)).data; }
+    function roundDoc(L, R) { return get(/databases/$(database)/documents/leagues/$(L)/rounds/$(R)).data; }
+    function roundAfter(L, R) { return getAfter(/databases/$(database)/documents/leagues/$(L)/rounds/$(R)).data; }
+    function memberPath(L, uid) { return /databases/$(database)/documents/leagues/$(L)/members/$(uid); }
+
+    function isOwner(L) { return signedIn() && leagueDoc(L).ownerId == request.auth.uid; }
+    function isMember(L) { return signedIn() && exists(memberPath(L, request.auth.uid)); }
+    function canSeeLeague(L) { return isMember(L) || isOwner(L); }
+
+    // Validación de campos (OWASP Mobile M4: Insufficient Input/Output Validation)
+    function exactKeys(keys) {
+      return request.resource.data.keys().hasOnly(keys)
+          && request.resource.data.keys().hasAll(keys);
+    }
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function validName(n) { return n is string && n.size() >= 1 && n.size() <= 30; }
+
+    // Catálogo cerrado: los 20 equipos de la Premier League 2026-27.
+    // Debe coincidir con lib/data/equipos.dart (ver CONTEXTO.md, sección 6).
+    function equiposPL() {
+      return ['ARS', 'AVL', 'BOU', 'BRE', 'BHA', 'CHE', 'COV', 'CRY', 'EVE', 'FUL',
+              'HUL', 'IPS', 'LEE', 'LIV', 'MCI', 'MUN', 'NEW', 'NFO', 'SUN', 'TOT'];
+    }
+    function validTeam(t) { return t is string && t in equiposPL(); }
+
+    // ---------------------------------------------------------------
+    // Perfil privado de cada usuario
+    // ---------------------------------------------------------------
+    match /users/{uid} {
+      allow read: if isUser(uid);
+      allow create: if isUser(uid)
+        && exactKeys(['nombre', 'createdAt'])
+        && validName(request.resource.data.nombre)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isUser(uid)
+        && changedOnly(['nombre'])
+        && validName(request.resource.data.nombre);
+      allow delete: if isUser(uid);
+    }
+
+    // ---------------------------------------------------------------
+    // Códigos de invitación: se pueden consultar uno por uno (get),
+    // pero NUNCA listar, para que nadie enumere las ligas.
+    // leagueNombre existe para que la pantalla "Unirse" muestre el
+    // nombre de la liga antes de que el usuario sea miembro.
+    // ---------------------------------------------------------------
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if verified()
+        && code.matches('^[A-Z0-9]{6}$')
+        && exactKeys(['leagueId', 'leagueNombre', 'createdBy'])
+        && request.resource.data.createdBy == request.auth.uid
+        && leagueAfter(request.resource.data.leagueId).ownerId == request.auth.uid
+        && request.resource.data.leagueNombre == leagueAfter(request.resource.data.leagueId).nombre;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------------
+    // "Mis ligas": consulta collectionGroup('members')
+    //   .where('uid', '==', miUid)
+    // Requiere índice de campo único `uid` con alcance COLLECTION GROUP.
+    // ---------------------------------------------------------------
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------------
+    // Ligas
+    // ---------------------------------------------------------------
+    match /leagues/{L} {
+
+      function validLeagueTransition(o, n) {
+        return n.jornadaActual is int
+          && (n.status == o.status
+              || (o.status == 'inscripcion' && n.status == 'en_curso')
+              || (o.status == 'en_curso'    && n.status == 'finalizada'))
+          && (n.fase == o.fase || (o.fase == 'normal' && n.fase == 'final'))
+          && (n.jornadaActual == o.jornadaActual || n.jornadaActual == o.jornadaActual + 1)
+          // Los ganadores (lista de uids) solo se escriben al finalizar la liga.
+          && (!('ganadores' in n)
+              || (n.ganadores is list && n.ganadores.size() >= 1 && n.status == 'finalizada'));
+      }
+
+      allow read: if signedIn()
+        && (resource.data.ownerId == request.auth.uid || isMember(L));
+
+      // Liga + invitación se crean en el mismo batch.
+      allow create: if verified()
+        && exactKeys(['nombre', 'ownerId', 'premio', 'status', 'fase',
+                      'jornadaActual', 'inviteCode', 'createdAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && validName(request.resource.data.nombre)
+        && request.resource.data.premio is string
+        && request.resource.data.premio.size() <= 120
+        && request.resource.data.status == 'inscripcion'
+        && request.resource.data.fase == 'normal'
+        && request.resource.data.jornadaActual == 0
+        && request.resource.data.createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode));
+
+      // Solo el admin avanza la liga. El premio y el dueño NO se pueden cambiar.
+      // (El mínimo de 6 jugadores para iniciar se valida en la app: las reglas no pueden contar documentos.)
+      allow update: if resource.data.ownerId == request.auth.uid
+        && changedOnly(['status', 'fase', 'jornadaActual', 'ganadores'])
+        && validLeagueTransition(resource.data, request.resource.data);
+
+      allow delete: if false;   // el historial se conserva
+
+      // -------------------------------------------------------------
+      // Miembros (jugadores)
+      // -------------------------------------------------------------
+      match /members/{uid} {
+
+        function validMemberState() {
+          let n = request.resource.data;
+          return n.vidas is int && n.vidas >= 0 && n.vidas <= 2
+            && n.estado in ['vivo', 'eliminado']
+            && (n.estado == 'eliminado' || n.vidas > 0)
+            && n.equiposUsados is list && n.equiposUsados.size() <= 20
+            && (!('eliminadoEn' in n) || n.eliminadoEn is int);
+        }
+
+        allow read: if canSeeLeague(L);
+
+        // Unirse: solo te puedes agregar a ti mismo, con 2 vidas,
+        // sin equipos usados, con código válido y en inscripción.
+        allow create: if isUser(uid) && verified()
+          && leagueDoc(L).status == 'inscripcion'
+          && exactKeys(['uid', 'nombre', 'estado', 'vidas',
+                        'equiposUsados', 'inviteCode', 'joinedAt'])
+          && request.resource.data.uid == uid
+          && validName(request.resource.data.nombre)
+          && request.resource.data.estado == 'vivo'
+          && request.resource.data.vidas == 2
+          && request.resource.data.equiposUsados == []
+          && request.resource.data.joinedAt == request.time
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.leagueId == L;
+
+        allow update: if
+          // a) El admin resuelve la jornada: vidas, estado, equipos usados.
+          (isOwner(L)
+            && changedOnly(['estado', 'vidas', 'equiposUsados', 'eliminadoEn'])
+            && validMemberState())
+          ||
+          // b) El jugador abandona: solo puede pasar de vivo a eliminado.
+          (isUser(uid)
+            && changedOnly(['estado', 'eliminadoEn'])
+            && resource.data.estado == 'vivo'
+            && request.resource.data.estado == 'eliminado'
+            && request.resource.data.eliminadoEn is int);
+
+        allow delete: if false;
+      }
+
+      // -------------------------------------------------------------
+      // Jornadas  (ID del documento = número de jornada de la liga: "1", "2"...)
+      // jornadaPL = número de jornada real de la Premier (1..38).
+      // -------------------------------------------------------------
+      match /rounds/{R} {
+
+        function validRoundTransition(o, n) {
+          return (n.cierre == o.cierre
+                  || (o.status == 'abierta' && request.time < o.cierre && n.cierre > request.time))
+            && (n.status == o.status
+                // No se puede cerrar antes de la hora de cierre.
+                || (o.status == 'abierta' && n.status == 'cerrada' && request.time >= o.cierre)
+                || (o.status == 'cerrada' && n.status == 'resuelta'));
+        }
+
+        allow read: if canSeeLeague(L);
+
+        // Se crea en el mismo batch en que el admin sube jornadaActual.
+        // No se puede abrir la jornada N si la N-1 no está resuelta.
+        allow create: if isOwner(L)
+          && leagueAfter(L).status == 'en_curso'
+          && exactKeys(['numero', 'jornadaPL', 'cierre', 'status', 'vivosAlInicio'])
+          && request.resource.data.numero == leagueAfter(L).jornadaActual
+          && R == string(request.resource.data.numero)
+          && (request.resource.data.numero == 1
+              || roundDoc(L, string(request.resource.data.numero - 1)).status == 'resuelta')
+          && request.resource.data.jornadaPL is int
+          && request.resource.data.jornadaPL >= 1
+          && request.resource.data.jornadaPL <= 38
+          && request.resource.data.status == 'abierta'
+          && request.resource.data.cierre is timestamp
+          && request.resource.data.cierre > request.time
+          && request.resource.data.vivosAlInicio is list;
+
+        allow update: if isOwner(L)
+          && changedOnly(['status', 'cierre'])
+          && validRoundTransition(resource.data, request.resource.data);
+
+        allow delete: if false;
+
+        // -----------------------------------------------------------
+        // Partidos de la jornada (los captura el admin a mano)
+        // -----------------------------------------------------------
+        match /matches/{M} {
+          allow read: if canSeeLeague(L);
+
+          allow create: if isOwner(L)
+            && roundAfter(L, R).status == 'abierta'
+            && request.time < roundAfter(L, R).cierre
+            && exactKeys(['local', 'visitante', 'kickoff', 'resultado'])
+            && validTeam(request.resource.data.local)
+            && validTeam(request.resource.data.visitante)
+            && request.resource.data.local != request.resource.data.visitante
+            && request.resource.data.kickoff is timestamp
+            && request.resource.data.kickoff >= roundAfter(L, R).cierre
+            && request.resource.data.resultado == null;
+
+          // Resultado: solo después del kickoff (o "suspendido" en cualquier momento).
+          allow update: if isOwner(L)
+            && changedOnly(['resultado'])
+            && request.resource.data.resultado in ['local', 'visitante', 'empate', 'suspendido']
+            && (request.time >= resource.data.kickoff
+                || request.resource.data.resultado == 'suspendido')
+            && roundDoc(L, R).status != 'resuelta';
+
+          allow delete: if isOwner(L) && request.time < roundDoc(L, R).cierre;
+        }
+
+        // -----------------------------------------------------------
+        // Picks  (ID del documento = uid del jugador)
+        // -----------------------------------------------------------
+        match /picks/{uid} {
+
+          function revealed() {
+            return roundDoc(L, R).status != 'abierta'
+                || request.time >= roundDoc(L, R).cierre;
+          }
+
+          function pickWindowOpen() {
+            return leagueDoc(L).status == 'en_curso'
+              && R == string(leagueDoc(L).jornadaActual)   // solo la jornada actual
+              && roundDoc(L, R).status == 'abierta'
+              && request.time < roundDoc(L, R).cierre;     // hora del SERVIDOR
+          }
+
+          function validPick() {
+            let me = get(memberPath(L, uid)).data;
+            let m  = get(/databases/$(database)/documents/leagues/$(L)/rounds/$(R)/matches/$(request.resource.data.matchId)).data;
+            return pickWindowOpen()
+              && exactKeys(['uid', 'equipo', 'matchId', 'updatedAt'])
+              && request.resource.data.uid == uid
+              && request.resource.data.updatedAt == request.time
+              && me.estado == 'vivo'
+              && me.vidas > 0
+              && m.resultado == null
+              && request.resource.data.equipo in [m.local, m.visitante]
+              && !(request.resource.data.equipo in me.equiposUsados);
+          }
+
+          // Tu pick siempre lo ves; los ajenos, solo al cierre.
+          allow get:  if isUser(uid) || (canSeeLeague(L) && revealed());
+          allow list: if canSeeLeague(L) && revealed();
+
+          allow create, update: if isUser(uid) && verified() && validPick();
+          allow delete: if isUser(uid) && pickWindowOpen();
+        }
+      }
+    }
+  }
+}

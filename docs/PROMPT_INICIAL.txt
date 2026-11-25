@@ -1,0 +1,5 @@
+Lee primero CONTEXTO.md completo y después los demás archivos de esta carpeta:
+reglamento-survivor.md, resolver-jornada.md, firestore.rules y LastDance_Logos/README.md.
+
+Actúa como desarrollador senior y experto en UI/UX, y sigue al pie de la letra la sección 0 de CONTEXTO.md.
+No escribas código todavía: confirma que leíste todo, dime tus dudas y propón el plan de la fase 1.

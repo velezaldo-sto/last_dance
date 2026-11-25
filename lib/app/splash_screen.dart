@@ -1,52 +1,28 @@
 import 'package:flutter/material.dart';
 
-import '../core/logger.dart';
 import '../widgets/estados.dart';
 
-/// Splash: muestra el logo mientras se inicializan Firebase y App Check.
-///
-/// En la fase 2 decide a dónde mandar al usuario según su sesión y si su
-/// correo está verificado.
-class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key, required this.inicializar});
+/// Splash: logo mientras se inicializan Firebase y App Check. Si falla,
+/// muestra el error con "Reintentar". Después, [RaizSesion] decide a dónde ir.
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({
+    super.key,
+    required this.fallo,
+    required this.onReintentar,
+  });
 
-  final Future<void> Function() inicializar;
-
-  @override
-  State<SplashScreen> createState() => _SplashScreenState();
-}
-
-enum _Estado { cargando, listo, error }
-
-class _SplashScreenState extends State<SplashScreen> {
-  _Estado _estado = _Estado.cargando;
-
-  @override
-  void initState() {
-    super.initState();
-    _ejecutar();
-  }
-
-  Future<void> _ejecutar() async {
-    setState(() => _estado = _Estado.cargando);
-    try {
-      await widget.inicializar();
-      if (mounted) setState(() => _estado = _Estado.listo);
-    } catch (e, st) {
-      logDebug('Falló la inicialización', e, st);
-      if (mounted) setState(() => _estado = _Estado.error);
-    }
-  }
+  final bool fallo;
+  final VoidCallback onReintentar;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: _estado == _Estado.error
+        child: fallo
             ? EstadoError(
                 mensaje: 'No pudimos conectar con el servidor. '
                     'Revisa tu conexión e inténtalo de nuevo.',
-                onReintentar: _ejecutar,
+                onReintentar: onReintentar,
               )
             : Center(
                 child: Column(
@@ -62,12 +38,10 @@ class _SplashScreenState extends State<SplashScreen> {
                       ),
                     ),
                     const SizedBox(height: 32),
-                    SizedBox(
+                    const SizedBox(
                       width: 28,
                       height: 28,
-                      child: _estado == _Estado.cargando
-                          ? const CircularProgressIndicator(strokeWidth: 3)
-                          : null,
+                      child: CircularProgressIndicator(strokeWidth: 3),
                     ),
                   ],
                 ),

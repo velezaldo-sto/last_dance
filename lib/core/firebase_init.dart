@@ -1,4 +1,5 @@
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
@@ -25,5 +26,7 @@ Future<void> inicializarFirebase() async {
         : const AndroidPlayIntegrityProvider(),
   );
   await FirebaseAppCheck.instance.setTokenAutoRefreshEnabled(true);
+  // Correos de verificación y recuperación en español (Latinoamérica).
+  await FirebaseAuth.instance.setLanguageCode('es-419');
   logDebug('Firebase y App Check inicializados');
 }

@@ -34,6 +34,15 @@ Requisitos de la materia (Dispositivos Móviles):
 - Manejo de estado: **propónme una opción y justifícala** antes de usarla.
 - Interfaz 100 % en español (México).
 
+## 2.1 Estado actual de Firebase (punto de partida)
+
+- El proyecto de Flutter ya está conectado a Firebase (`firebase_options.dart`, `google-services.json`, `firebase.json`).
+- En la consola **solo están activados Authentication y Cloud Firestore**. Nada más.
+- **No hay colecciones ni datos.** No las crees a mano: Firestore crea cada colección cuando la app escribe el primer documento.
+- **Las reglas de `docs/firestore.rules` NO están publicadas todavía.** Firestore tiene las reglas que vienen por defecto.
+- **No existe todavía:** el proveedor de correo/contraseña confirmado en Auth, el índice collection group de `members.uid`, App Check (Play Integrity, que necesita las huellas SHA-256 registradas), la restricción de la API key, la política de contraseñas ni la protección contra enumeración de correos.
+- Cuando una fase necesite algo de la consola de Firebase o de Google Cloud, **dame los pasos exactos para hacerlo a mano**, uno por uno, y espera a que te confirme. Pregúntame si tengo instalado el Firebase CLI antes de proponer comandos `firebase deploy`.
+
 ## 3. Archivos adjuntos y cuál manda
 
 | Archivo | Qué es | Autoridad |

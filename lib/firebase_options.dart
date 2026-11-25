@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDwJy8X7IqyppBHutqr0COVv5BL2h2qe5U',
-    appId: '1:103579903744:android:5901643b5eb1203999b5e5',
+    appId: '1:103579903744:android:29f72c9f6172d6ac99b5e5',
     messagingSenderId: '103579903744',
     projectId: 'last-dance-c0d7f',
     storageBucket: 'last-dance-c0d7f.firebasestorage.app',

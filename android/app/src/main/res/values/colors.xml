@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo de la marca (#080A16). Evita el destello blanco al abrir la app. -->
+    <color name="ld_fondo">#FF080A16</color>
+	<color name="ic_launcher_background">#080A16</color>
+</resources>

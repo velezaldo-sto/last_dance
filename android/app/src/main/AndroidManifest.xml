@@ -1,8 +1,21 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Único permiso: Firebase usa HTTPS (OWASP M8, permisos mínimos). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- allowBackup / reglas de respaldo: nada se copia fuera del dispositivo (M8/M9).
+         usesCleartextTraffic: solo HTTPS (M5). -->
     <application
-        android:label="last_dance"
+        android:label="Last Dance"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="false"
+        tools:targetApi="31">
+        <!-- Única actividad exportada: el lanzador. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -12,10 +25,6 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
-            <!-- Specifies an Android theme to apply to this Activity as soon as
-                 the Android process has started. This theme is visible to the user
-                 while the Flutter UI initializes. After that, this theme continues
-                 to determine the Window background behind the Flutter UI. -->
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
@@ -25,17 +34,27 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- Don't delete the meta-data below.
-             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <!-- OWASP M8 (actividades exportadas):
+             - GenericIdpActivity (Firebase Auth) se elimina: es para login con
+               Google/Apple/etc., que la app no usa.
+             - Excepción justificada: RecaptchaActivity (Firebase Auth) se conserva
+               porque Auth la abre si pide reCAPTCHA al registrarse o iniciar sesión
+               con correo. Solo acepta enlaces propios de Firebase.
+             - RevocationBoundService y ProfileInstallReceiver quedan protegidos por
+               permisos de firma/sistema.
+             Permisos que agregan las librerías (excepción justificada a "solo
+             INTERNET"): ACCESS_NETWORK_STATE (Firestore detecta la conexión),
+             READ_GSERVICES (Play Services para Auth/App Check) y
+             DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION (interno de AndroidX). -->
+        <activity
+            android:name="com.google.firebase.auth.internal.GenericIdpActivity"
+            tools:node="remove" />
+        <!-- No borrar: Flutter lo usa para generar GeneratedPluginRegistrant. -->
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
-    <!-- Required to query activities that can process text, see:
-         https://developer.android.com/training/package-visibility and
-         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
-
-         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <!-- Requerido por el motor de Flutter (ProcessTextPlugin). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>

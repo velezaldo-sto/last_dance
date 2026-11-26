@@ -89,6 +89,9 @@ void main() {
     await t.pumpWidget(
         envolver(const RaizSesion(), auth: auth, usuarios: usuarios));
     await t.pump();
+    // Mis ligas es la pantalla principal; el perfil se abre desde arriba.
+    await t.tap(find.byTooltip('Mi perfil'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Cerrar sesión'));
     await t.pumpAndSettle();
     expect(auth.llamadas, contains('cerrarSesion'));

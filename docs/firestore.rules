@@ -170,7 +170,12 @@ service cloud.firestore {
             && changedOnly(['estado', 'eliminadoEn'])
             && resource.data.estado == 'vivo'
             && request.resource.data.estado == 'eliminado'
-            && request.resource.data.eliminadoEn is int);
+            && request.resource.data.eliminadoEn is int)
+          ||
+          // c) El jugador cambia su propio nombre (se copia desde su perfil).
+          (isUser(uid)
+            && changedOnly(['nombre'])
+            && validName(request.resource.data.nombre));
 
         allow delete: if false;
       }

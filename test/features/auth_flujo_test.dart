@@ -6,7 +6,7 @@ import 'package:last_dance/data/auth_repository.dart';
 import 'package:last_dance/features/auth/login_screen.dart';
 import 'package:last_dance/features/auth/registro_screen.dart';
 import 'package:last_dance/features/auth/verificar_correo_screen.dart';
-import 'package:last_dance/features/perfil/perfil_screen.dart';
+import 'package:last_dance/features/ligas/mis_ligas_screen.dart';
 
 import '../fakes.dart';
 
@@ -39,7 +39,7 @@ void main() {
       await t.pumpWidget(envolver(const RaizSesion(),
           auth: FakeAuth(inicial: _verificado), usuarios: usuarios));
       await t.pump();
-      expect(find.byType(PerfilScreen), findsOneWidget);
+      expect(find.byType(MisLigasScreen), findsOneWidget);
     });
   });
 
@@ -76,7 +76,7 @@ void main() {
       await _escribir(t, 'Contraseña', 'secreta123');
       await t.tap(find.text('Entrar'));
       await t.pumpAndSettle();
-      expect(find.byType(PerfilScreen), findsOneWidget);
+      expect(find.byType(MisLigasScreen), findsOneWidget);
     });
 
     testWidgets('recuperar contraseña responde igual exista o no la cuenta',
@@ -176,7 +176,7 @@ void main() {
           envolver(const RaizSesion(), auth: auth, usuarios: usuarios));
       await t.tap(find.text('Ya verifiqué'));
       await t.pumpAndSettle();
-      expect(find.byType(PerfilScreen), findsOneWidget);
+      expect(find.byType(MisLigasScreen), findsOneWidget);
     });
 
     testWidgets('reenviar inicia una espera de 60 s', (t) async {

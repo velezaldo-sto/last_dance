@@ -29,6 +29,26 @@ abstract final class Validadores {
     return null;
   }
 
+  static const int premioMax = 120;
+
+  /// Nombre de la liga: mismas reglas que el nombre del jugador (1–30).
+  static String? nombreLiga(String? valor) {
+    final v = limpiarNombre(valor ?? '');
+    if (v.isEmpty) return 'Escribe el nombre de la liga.';
+    if (v.length > nombreMax) return 'Máximo $nombreMax caracteres.';
+    if (_control.hasMatch(v)) return 'El nombre no puede tener saltos de línea.';
+    return null;
+  }
+
+  /// Premio: obligatorio, 1–120 caracteres.
+  static String? premio(String? valor) {
+    final v = (valor ?? '').trim();
+    if (v.isEmpty) return 'Escribe el premio (por ejemplo, "Una cena").';
+    if (v.length > premioMax) return 'Máximo $premioMax caracteres.';
+    if (_control.hasMatch(v)) return 'El premio no puede tener saltos de línea.';
+    return null;
+  }
+
   static String? correo(String? valor) {
     final v = limpiarCorreo(valor ?? '');
     if (v.isEmpty) return 'Escribe tu correo.';

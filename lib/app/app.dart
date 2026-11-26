@@ -67,6 +67,7 @@ class _LastDanceAppState extends State<LastDanceApp> {
           : Dependencias(
               auth: deps.auth,
               usuarios: deps.usuarios,
+              ligas: deps.ligas,
               child: child!,
             ),
       home: deps != null

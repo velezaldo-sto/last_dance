@@ -2,10 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:last_dance/app/app.dart' show localeApp;
 import 'package:last_dance/app/dependencias.dart';
 import 'package:last_dance/core/errores.dart';
 import 'package:last_dance/core/theme/app_theme.dart';
 import 'package:last_dance/data/auth_repository.dart';
+import 'package:last_dance/data/ligas_repository.dart';
+import 'package:last_dance/data/modelos.dart';
+import 'package:last_dance/logic/partidos.dart';
 import 'package:last_dance/data/usuarios_repository.dart';
 
 /// Auth falso en memoria para pruebas de widgets.
@@ -145,6 +150,9 @@ class FakeUsuarios implements UsuariosRepository {
   }
 
   @override
+  Future<String?> nombreActual(String uid) async => _perfiles[uid]?.nombre;
+
+  @override
   Future<void> cambiarNombre(String uid, String nombre) async {
     llamadas.add('cambiarNombre:$uid:$nombre');
     final e = siguienteError;
@@ -162,14 +170,171 @@ Widget envolver(
   Widget hijo, {
   required FakeAuth auth,
   FakeUsuarios? usuarios,
+  FakeLigas? ligas,
 }) =>
     MaterialApp(
       theme: AppTheme.oscuro,
+      locale: localeApp,
+      supportedLocales: const [localeApp],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // Igual que la app real: repositorios arriba del Navigator.
       builder: (context, child) => Dependencias(
         auth: auth,
         usuarios: usuarios ?? FakeUsuarios(),
+        ligas: ligas ?? FakeLigas(),
         child: child!,
       ),
       home: hijo,
     );
+
+/// Repositorio de ligas falso en memoria, con streams en tiempo real.
+class FakeLigas implements LigasRepository {
+  final ligas = <String, Liga>{};
+  final miembrosPorLiga = <String, List<Miembro>>{};
+  final invitaciones = <String, Invitacion>{};
+  final llamadas = <String>[];
+  final _cambios = StreamController<void>.broadcast();
+  ErrorApp? siguienteError;
+  int _siguienteId = 1;
+
+  /// Último inicio de liga recibido, para revisarlo en las pruebas.
+  ({String leagueId, int jornadaPL, List<PartidoBorrador> partidos})?
+      ultimoInicio;
+
+  void _quizaFallar() {
+    final e = siguienteError;
+    if (e != null) {
+      siguienteError = null;
+      throw e;
+    }
+  }
+
+  void notificar() => _cambios.add(null);
+
+  Stream<T> _vivo<T>(T Function() leer) async* {
+    yield leer();
+    await for (final _ in _cambios.stream) {
+      yield leer();
+    }
+  }
+
+  Liga sembrarLiga({
+    String id = 'L1',
+    String nombre = 'Liga de prueba',
+    String ownerId = 'u1',
+    EstadoLiga status = EstadoLiga.inscripcion,
+    int jornadaActual = 0,
+    String codigo = 'ABC123',
+  }) {
+    final l = Liga(
+      id: id,
+      nombre: nombre,
+      ownerId: ownerId,
+      premio: 'Una cena',
+      status: status,
+      fase: FaseLiga.normal,
+      jornadaActual: jornadaActual,
+      inviteCode: codigo,
+    );
+    ligas[id] = l;
+    invitaciones[codigo] =
+        Invitacion(codigo: codigo, leagueId: id, leagueNombre: nombre);
+    miembrosPorLiga.putIfAbsent(id, () => []);
+    notificar();
+    return l;
+  }
+
+  void sembrarMiembro(String leagueId, String uid, String nombre,
+      {bool vivo = true, int vidas = 2, int? eliminadoEn}) {
+    miembrosPorLiga.putIfAbsent(leagueId, () => []).add(Miembro(
+          uid: uid,
+          leagueId: leagueId,
+          nombre: nombre,
+          vivo: vivo,
+          vidas: vidas,
+          equiposUsados: const [],
+          eliminadoEn: eliminadoEn,
+          joinedAt: DateTime(2026, 1, miembrosPorLiga[leagueId]!.length + 1),
+        ));
+    notificar();
+  }
+
+  @override
+  Stream<List<ResumenLiga>> misLigas(String uid) => _vivo(() => [
+        for (final e in miembrosPorLiga.entries)
+          for (final m in e.value)
+            if (m.uid == uid && ligas[e.key] != null)
+              ResumenLiga(liga: ligas[e.key]!, yo: m),
+      ]);
+
+  @override
+  Stream<List<Liga>> ligasPropiasEnInscripcion(String uid) => _vivo(() => [
+        for (final l in ligas.values)
+          if (l.ownerId == uid && l.status == EstadoLiga.inscripcion) l,
+      ]);
+
+  @override
+  Stream<Liga?> liga(String leagueId) => _vivo(() => ligas[leagueId]);
+
+  @override
+  Stream<List<Miembro>> miembros(String leagueId) =>
+      _vivo(() => List.of(miembrosPorLiga[leagueId] ?? const []));
+
+  @override
+  Future<Invitacion> crearLiga({
+    required String uid,
+    required String nombre,
+    required String premio,
+  }) async {
+    llamadas.add('crearLiga:$nombre:$premio');
+    _quizaFallar();
+    final id = 'N${_siguienteId++}';
+    sembrarLiga(id: id, nombre: nombre, ownerId: uid, codigo: 'NUEVO$_siguienteId');
+    return invitaciones.values.firstWhere((i) => i.leagueId == id);
+  }
+
+  @override
+  Future<Invitacion?> buscarInvitacion(String codigo) async {
+    llamadas.add('buscarInvitacion:$codigo');
+    _quizaFallar();
+    return invitaciones[codigo];
+  }
+
+  @override
+  Future<void> unirse({
+    required String uid,
+    required String nombre,
+    required String leagueId,
+    required String codigo,
+  }) async {
+    llamadas.add('unirse:$leagueId:$nombre');
+    _quizaFallar();
+    sembrarMiembro(leagueId, uid, nombre);
+  }
+
+  @override
+  Future<void> iniciarLiga({
+    required String leagueId,
+    required int jornadaPL,
+    required List<PartidoBorrador> partidos,
+    required Set<String> jugadoresEsperados,
+  }) async {
+    llamadas.add('iniciarLiga:$leagueId:$jornadaPL:${partidos.length}:'
+        '${jugadoresEsperados.length}');
+    _quizaFallar();
+    ultimoInicio =
+        (leagueId: leagueId, jornadaPL: jornadaPL, partidos: partidos);
+    final l = ligas[leagueId]!;
+    ligas[leagueId] = Liga(
+      id: l.id,
+      nombre: l.nombre,
+      ownerId: l.ownerId,
+      premio: l.premio,
+      status: EstadoLiga.enCurso,
+      fase: l.fase,
+      jornadaActual: 1,
+      inviteCode: l.inviteCode,
+    );
+    notificar();
+  }
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/auth_repository.dart';
+import '../data/ligas_repository.dart';
 import '../data/usuarios_repository.dart';
 
 /// Repositorios de la app, disponibles para cualquier pantalla con
@@ -10,11 +11,13 @@ class Dependencias extends InheritedWidget {
     super.key,
     required this.auth,
     required this.usuarios,
+    required this.ligas,
     required super.child,
   });
 
   final AuthRepository auth;
   final UsuariosRepository usuarios;
+  final LigasRepository ligas;
 
   static Dependencias of(BuildContext context) {
     final d = context.dependOnInheritedWidgetOfExactType<Dependencias>();
@@ -24,13 +27,23 @@ class Dependencias extends InheritedWidget {
 
   @override
   bool updateShouldNotify(Dependencias oldWidget) =>
-      auth != oldWidget.auth || usuarios != oldWidget.usuarios;
+      auth != oldWidget.auth ||
+      usuarios != oldWidget.usuarios ||
+      ligas != oldWidget.ligas;
 }
 
 /// Crea los repositorios reales. Se llama después de inicializar Firebase.
-typedef Repositorios = ({AuthRepository auth, UsuariosRepository usuarios});
+typedef Repositorios = ({
+  AuthRepository auth,
+  UsuariosRepository usuarios,
+  LigasRepository ligas,
+});
 
 typedef CrearDependencias = Repositorios Function();
 
 Repositorios dependenciasFirebase() =>
-    (auth: FirebaseAuthRepository(), usuarios: FirestoreUsuariosRepository());
+    (
+      auth: FirebaseAuthRepository(),
+      usuarios: FirestoreUsuariosRepository(),
+      ligas: FirestoreLigasRepository(),
+    );

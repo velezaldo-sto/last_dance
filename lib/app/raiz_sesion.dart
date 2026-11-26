@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/auth_repository.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/verificar_correo_screen.dart';
-import '../features/perfil/perfil_screen.dart';
+import '../features/ligas/mis_ligas_screen.dart';
 import 'dependencias.dart';
 
 /// Decide la pantalla según la sesión:
@@ -52,7 +52,7 @@ class _RaizSesionState extends State<RaizSesion> {
         return switch (destino) {
           _Destino.login => const LoginScreen(),
           _Destino.verificar => VerificarCorreoScreen(usuario: usuario!),
-          _Destino.app => PerfilScreen(usuario: usuario!),
+          _Destino.app => MisLigasScreen(usuario: usuario!),
         };
       },
     );

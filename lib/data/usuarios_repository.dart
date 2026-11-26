@@ -19,7 +19,11 @@ abstract class UsuariosRepository {
   /// Crea `users/{uid}` solo si no existe. Es seguro llamarlo varias veces.
   Future<void> asegurarPerfil(String uid, String nombre);
 
+  /// Cambia el nombre en el perfil y en todas las ligas del usuario.
   Future<void> cambiarNombre(String uid, String nombre);
+
+  /// Nombre guardado en `users/{uid}`, o `null` si no existe.
+  Future<String?> nombreActual(String uid);
 }
 
 class FirestoreUsuariosRepository implements UsuariosRepository {
@@ -75,12 +79,32 @@ class FirestoreUsuariosRepository implements UsuariosRepository {
   static const confirmacion = Duration(seconds: 15);
 
   @override
+  Future<String?> nombreActual(String uid) async {
+    try {
+      final nombre = (await _doc(uid).get()).data()?['nombre'];
+      return nombre is String ? nombre : null;
+    } on FirebaseException catch (e) {
+      throw _traducir(e);
+    }
+  }
+
+  @override
   Future<void> cambiarNombre(String uid, String nombre) async {
     try {
+      // El nombre se copia en cada liga (members/{uid}.nombre). Perfil y
+      // ligas se actualizan en un solo batch: o cambian todos o ninguno.
+      final membresias = await _db
+          .collectionGroup('members')
+          .where('uid', isEqualTo: uid)
+          .get();
+      final batch = _db.batch()..update(_doc(uid), {'nombre': nombre});
+      for (final m in membresias.docs) {
+        batch.update(m.reference, {'nombre': nombre});
+      }
       // Sin conexión, Firestore guarda el cambio localmente y lo sube después;
       // el future no termina hasta que el servidor confirma. Se avisa con
       // claridad en lugar de dejar al usuario esperando.
-      await _doc(uid).update({'nombre': nombre}).timeout(confirmacion);
+      await batch.commit().timeout(confirmacion);
     } on TimeoutException {
       throw const ErrorApp(MensajesError.pendienteDeConexion,
           codigo: 'timeout');

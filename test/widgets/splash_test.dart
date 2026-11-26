@@ -9,7 +9,12 @@ import 'package:last_dance/features/auth/login_screen.dart';
 import '../fakes.dart';
 
 Repositorios _falsos() =>
-    (auth: FakeAuth(), usuarios: FakeUsuarios(), ligas: FakeLigas());
+    (
+      auth: FakeAuth(),
+      usuarios: FakeUsuarios(),
+      ligas: FakeLigas(),
+      jornada: FakeJornada(),
+    );
 
 void main() {
   testWidgets('muestra el logo mientras inicializa y luego decide a dónde ir',

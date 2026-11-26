@@ -91,7 +91,12 @@ class Miembro {
     required this.equiposUsados,
     this.eliminadoEn,
     this.joinedAt,
+    this.revivido = false,
   });
+
+  /// Sus vidas activas vienen de una revivida ("last dance"): se pintan en
+  /// dorado. El campo lo escribe la resolución (fase 5); si no existe, false.
+  final bool revivido;
 
   final String uid;
   final String leagueId;
@@ -129,6 +134,158 @@ class Miembro {
           : const [],
       eliminadoEn: d['eliminadoEn'] is int ? d['eliminadoEn'] as int : null,
       joinedAt: joined is Timestamp ? joined.toDate() : null,
+      revivido: d['revivido'] == true,
+    );
+  }
+}
+
+enum EstadoRonda {
+  abierta,
+  cerrada,
+  resuelta;
+
+  static EstadoRonda? desde(Object? v) => switch (v) {
+        'abierta' => abierta,
+        'cerrada' => cerrada,
+        'resuelta' => resuelta,
+        _ => null,
+      };
+}
+
+/// Jornada de la liga (`rounds/{n}`).
+class Ronda {
+  const Ronda({
+    required this.numero,
+    required this.jornadaPL,
+    required this.cierre,
+    required this.status,
+    required this.vivosAlInicio,
+  });
+
+  final int numero;
+  final int jornadaPL;
+
+  /// En UTC en Firestore; se muestra en hora local.
+  final DateTime cierre;
+  final EstadoRonda status;
+  final List<String> vivosAlInicio;
+
+  /// Los picks ajenos se ven al cierre (misma condición que las reglas).
+  bool revelada(DateTime ahora) =>
+      status != EstadoRonda.abierta || !ahora.isBefore(cierre);
+
+  static Ronda? desdeDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data();
+    if (d == null) return null;
+    final numero = d['numero'];
+    final jornadaPL = d['jornadaPL'];
+    final cierre = d['cierre'];
+    final status = EstadoRonda.desde(d['status']);
+    final vivos = d['vivosAlInicio'];
+    if (numero is! int || jornadaPL is! int || cierre is! Timestamp ||
+        status == null) {
+      return null;
+    }
+    return Ronda(
+      numero: numero,
+      jornadaPL: jornadaPL,
+      cierre: cierre.toDate(),
+      status: status,
+      vivosAlInicio: vivos is List
+          ? vivos.whereType<String>().toList(growable: false)
+          : const [],
+    );
+  }
+}
+
+enum Resultado {
+  local,
+  visitante,
+  empate,
+  suspendido;
+
+  static Resultado? desde(Object? v) => switch (v) {
+        'local' => local,
+        'visitante' => visitante,
+        'empate' => empate,
+        'suspendido' => suspendido,
+        _ => null,
+      };
+}
+
+/// Partido de una jornada (`rounds/{n}/matches/{M}`).
+class Partido {
+  const Partido({
+    required this.id,
+    required this.local,
+    required this.visitante,
+    required this.kickoff,
+    this.resultado,
+  });
+
+  final String id;
+  final String local;
+  final String visitante;
+  final DateTime kickoff;
+  final Resultado? resultado;
+
+  bool juega(String equipo) => local == equipo || visitante == equipo;
+
+  String? rival(String equipo) => equipo == local
+      ? visitante
+      : equipo == visitante
+          ? local
+          : null;
+
+  static Partido? desdeDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data();
+    if (d == null) return null;
+    final local = d['local'];
+    final visitante = d['visitante'];
+    final kickoff = d['kickoff'];
+    if (local is! String || visitante is! String || kickoff is! Timestamp) {
+      return null;
+    }
+    return Partido(
+      id: doc.id,
+      local: local,
+      visitante: visitante,
+      kickoff: kickoff.toDate(),
+      resultado: Resultado.desde(d['resultado']),
+    );
+  }
+}
+
+/// Pick de un jugador (`rounds/{n}/picks/{uid}`).
+class Pick {
+  const Pick({
+    required this.uid,
+    required this.equipo,
+    required this.matchId,
+    this.pendiente = false,
+  });
+
+  final String uid;
+  final String equipo;
+  final String matchId;
+
+  /// `true` si está solo en el celular y el servidor todavía no lo confirma.
+  final bool pendiente;
+
+  static Pick? desdeDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data();
+    if (d == null) return null;
+    final uid = d['uid'];
+    final equipo = d['equipo'];
+    final matchId = d['matchId'];
+    if (uid is! String || equipo is! String || matchId is! String) {
+      return null;
+    }
+    return Pick(
+      uid: uid,
+      equipo: equipo,
+      matchId: matchId,
+      pendiente: doc.metadata.hasPendingWrites,
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:last_dance/app/dependencias.dart';
 import 'package:last_dance/core/errores.dart';
 import 'package:last_dance/core/theme/app_theme.dart';
 import 'package:last_dance/data/auth_repository.dart';
+import 'package:last_dance/data/jornada_repository.dart';
 import 'package:last_dance/data/ligas_repository.dart';
 import 'package:last_dance/data/modelos.dart';
 import 'package:last_dance/logic/partidos.dart';
@@ -171,6 +172,7 @@ Widget envolver(
   required FakeAuth auth,
   FakeUsuarios? usuarios,
   FakeLigas? ligas,
+  FakeJornada? jornada,
 }) =>
     MaterialApp(
       theme: AppTheme.oscuro,
@@ -182,6 +184,7 @@ Widget envolver(
         auth: auth,
         usuarios: usuarios ?? FakeUsuarios(),
         ligas: ligas ?? FakeLigas(),
+        jornada: jornada ?? FakeJornada(),
         child: child!,
       ),
       home: hijo,
@@ -336,5 +339,103 @@ class FakeLigas implements LigasRepository {
       inviteCode: l.inviteCode,
     );
     notificar();
+  }
+}
+
+/// Repositorio de jornada falso: jornadas, partidos y picks en memoria.
+class FakeJornada implements JornadaRepository {
+  final rondasPorLiga = <String, Map<int, Ronda>>{};
+  final partidosPorRonda = <String, List<Partido>>{};
+  final picksPorRonda = <String, Map<String, Pick>>{};
+  final llamadas = <String>[];
+  final _cambios = StreamController<void>.broadcast();
+
+  /// Si no es null, el siguiente guardado lanza este error.
+  ErrorApp? siguienteError;
+
+  /// Simula "sin conexión": el pick queda pendiente y se lanza el timeout.
+  bool sinConexion = false;
+
+  static String _k(String l, int n) => '$l/$n';
+
+  void notificar() => _cambios.add(null);
+
+  Stream<T> _vivo<T>(T Function() leer) async* {
+    yield leer();
+    await for (final _ in _cambios.stream) {
+      yield leer();
+    }
+  }
+
+  void sembrarRonda(String l, Ronda r, List<Partido> partidos) {
+    rondasPorLiga.putIfAbsent(l, () => {})[r.numero] = r;
+    partidosPorRonda[_k(l, r.numero)] = partidos;
+    picksPorRonda.putIfAbsent(_k(l, r.numero), () => {});
+    notificar();
+  }
+
+  void sembrarPick(String l, int n, Pick p) {
+    picksPorRonda.putIfAbsent(_k(l, n), () => {})[p.uid] = p;
+    notificar();
+  }
+
+  @override
+  Stream<Ronda?> ronda(String leagueId, int numero) =>
+      _vivo(() => rondasPorLiga[leagueId]?[numero]);
+
+  @override
+  Stream<List<Ronda>> rondas(String leagueId) => _vivo(() {
+        final l = (rondasPorLiga[leagueId]?.values.toList() ?? <Ronda>[])
+          ..sort((a, b) => b.numero.compareTo(a.numero));
+        return l;
+      });
+
+  @override
+  Stream<List<Partido>> partidos(String leagueId, int numero) =>
+      _vivo(() => List.of(partidosPorRonda[_k(leagueId, numero)] ?? const []));
+
+  @override
+  Stream<Partido?> partido(String leagueId, int numero, String matchId) =>
+      _vivo(() {
+        for (final p in partidosPorRonda[_k(leagueId, numero)] ?? const []) {
+          if (p.id == matchId) return p;
+        }
+        return null;
+      });
+
+  @override
+  Stream<Pick?> miPick(String leagueId, int numero, String uid) =>
+      _vivo(() => picksPorRonda[_k(leagueId, numero)]?[uid]);
+
+  @override
+  Stream<List<Pick>> picks(String leagueId, int numero) => _vivo(
+      () => picksPorRonda[_k(leagueId, numero)]?.values.toList() ?? const []);
+
+  @override
+  Future<Pick?> pickRevelado(String leagueId, int numero, String uid) async =>
+      picksPorRonda[_k(leagueId, numero)]?[uid];
+
+  @override
+  Future<void> guardarPick({
+    required String leagueId,
+    required int numero,
+    required String uid,
+    required String equipo,
+    required String matchId,
+  }) async {
+    llamadas.add('guardarPick:$numero:$equipo');
+    final e = siguienteError;
+    if (e != null) {
+      siguienteError = null;
+      throw e;
+    }
+    sembrarPick(
+      leagueId,
+      numero,
+      Pick(uid: uid, equipo: equipo, matchId: matchId, pendiente: sinConexion),
+    );
+    if (sinConexion) {
+      throw const ErrorApp(MensajesPick.sinConexion, codigo: 'timeout');
+    }
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:last_dance/core/errores.dart';
 import 'package:last_dance/data/auth_repository.dart';
 import 'package:last_dance/data/modelos.dart';
+import 'package:last_dance/features/jornada/liga_en_curso_screen.dart';
 import 'package:last_dance/features/ligas/iniciar_liga_screen.dart';
 import 'package:last_dance/features/ligas/mis_ligas_screen.dart';
 import 'package:last_dance/features/ligas/sala_liga_screen.dart';
@@ -255,8 +256,8 @@ void main() {
       final p = ligas.ultimoInicio!.partidos.single;
       expect((p.local, p.visitante), ('ARS', 'CHE'));
       expect(p.kickoff!.isAfter(DateTime.now()), isTrue);
-      // De regreso en la sala, ya en curso.
-      expect(find.text('En curso · Jornada 1'), findsOneWidget);
+      // La sala cambia sola a la liga en curso (Jornada, Tabla, Historial).
+      expect(find.byType(LigaEnCursoScreen), findsOneWidget);
     });
   });
 }

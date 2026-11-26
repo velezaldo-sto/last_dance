@@ -8,12 +8,12 @@ import '../../data/ligas_repository.dart';
 import '../../data/modelos.dart';
 import '../../widgets/estado_liga_etiqueta.dart';
 import '../../widgets/estados.dart';
-import '../../widgets/vidas_indicator.dart';
+import '../jornada/liga_en_curso_screen.dart';
 import 'iniciar_liga_screen.dart';
 
 /// Sala de la liga. En inscripción: código, contador e inscritos en tiempo
-/// real, e "Iniciar liga" para el admin. Ya iniciada: estado y jugadores con
-/// sus vidas (en la fase 4 se convierte en la Tabla).
+/// real, e "Iniciar liga" para el admin. En cuanto la liga inicia, cambia
+/// sola a [LigaEnCursoScreen] (Jornada, Tabla e Historial).
 class SalaLigaScreen extends StatefulWidget {
   const SalaLigaScreen({super.key, required this.leagueId, required this.uid});
 
@@ -79,7 +79,8 @@ class _SalaLigaScreenState extends State<SalaLigaScreen> {
                 abajo = _AccionesInscripcion(
                     liga: liga, miembros: miembros, uid: widget.uid);
               } else {
-                cuerpo = _LigaIniciada(
+                // Liga iniciada: Jornada, Tabla e Historial.
+                return LigaEnCursoScreen(
                     liga: liga, miembros: miembros, uid: widget.uid);
               }
             }
@@ -371,67 +372,6 @@ class _AccionesInscripcion extends StatelessWidget {
     return SafeArea(
       minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: contenido,
-    );
-  }
-}
-
-/// Liga en curso o finalizada: jugadores con su estado. Se convierte en la
-/// Tabla de la fase 4.
-class _LigaIniciada extends StatelessWidget {
-  const _LigaIniciada({
-    required this.liga,
-    required this.miembros,
-    required this.uid,
-  });
-
-  final Liga liga;
-  final List<Miembro> miembros;
-  final String uid;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final ordenados = [...miembros]..sort((a, b) {
-        if (a.vivo != b.vivo) return a.vivo ? -1 : 1;
-        if (a.vivo) return b.vidas.compareTo(a.vidas);
-        return (b.eliminadoEn ?? 0).compareTo(a.eliminadoEn ?? 0);
-      });
-    final vivos = miembros.where((m) => m.vivo).length;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _Encabezado(liga: liga),
-        const SizedBox(height: 16),
-        Text(
-          '$vivos de ${miembros.length} jugadores siguen vivos',
-          style: tema.textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        for (final m in ordenados)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              m.uid == uid ? '${m.nombre} (tú)' : m.nombre,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: m.vivo
-                ? null
-                : Text(m.abandono
-                    ? (m.eliminadoEn != null && m.eliminadoEn! > 0
-                        ? 'Abandonó en la jornada ${m.eliminadoEn}'
-                        : 'Abandonó')
-                    : 'Eliminado en la jornada ${m.eliminadoEn ?? '-'}'),
-            trailing: m.vivo
-                ? VidasIndicator(vidas: m.vidas, tamano: 18)
-                : liga.ganadores.contains(m.uid)
-                    ? null
-                    : Text('Eliminado',
-                        style: tema.textTheme.labelLarge?.copyWith(
-                            color: tema.colorScheme.onSurfaceVariant)),
-          ),
-      ],
     );
   }
 }

@@ -68,6 +68,7 @@ class _LastDanceAppState extends State<LastDanceApp> {
               auth: deps.auth,
               usuarios: deps.usuarios,
               ligas: deps.ligas,
+              jornada: deps.jornada,
               child: child!,
             ),
       home: deps != null

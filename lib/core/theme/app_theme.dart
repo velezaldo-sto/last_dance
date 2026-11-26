@@ -167,6 +167,29 @@ abstract final class AppTheme {
         color: AppColores.primario,
         linearTrackColor: AppColores.superficieAlta,
       ),
+      // Pestañas: indicador verde (el dorado se reserva para ganador/revivida).
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: AppColores.superficie,
+        indicatorColor: AppColores.primario,
+        height: 72,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(
+            color: s.contains(WidgetState.selected)
+                ? AppColores.textoSobrePrimario
+                : AppColores.textoSecundario,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => textTheme.labelMedium?.copyWith(
+            color: s.contains(WidgetState.selected)
+                ? AppColores.texto
+                : AppColores.textoSecundario,
+            fontWeight: s.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+          ),
+        ),
+      ),
       listTileTheme: const ListTileThemeData(
         iconColor: AppColores.textoSecundario,
         minTileHeight: minTactil,

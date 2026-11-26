@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+
+import '../../data/modelos.dart';
+import 'historial_tab.dart';
+import 'jornada_tab.dart';
+import 'tabla_tab.dart';
+
+/// Liga iniciada: pestañas Jornada (principal), Tabla e Historial.
+///
+/// Recibe la liga y sus miembros en tiempo real desde la Sala, así que todo
+/// se actualiza solo cuando el admin abre, cierra o resuelve una jornada.
+class LigaEnCursoScreen extends StatefulWidget {
+  const LigaEnCursoScreen({
+    super.key,
+    required this.liga,
+    required this.miembros,
+    required this.uid,
+  });
+
+  final Liga liga;
+  final List<Miembro> miembros;
+  final String uid;
+
+  @override
+  State<LigaEnCursoScreen> createState() => _LigaEnCursoScreenState();
+}
+
+class _LigaEnCursoScreenState extends State<LigaEnCursoScreen> {
+  int _pestana = 0;
+
+  Miembro? get _yo {
+    for (final m in widget.miembros) {
+      if (m.uid == widget.uid) return m;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cuerpo = switch (_pestana) {
+      0 => JornadaTab(
+          // La llave cambia con la jornada: al abrirse la siguiente, la
+          // pestaña se vuelve a suscribir a la jornada nueva.
+          key: ValueKey('jornada-${widget.liga.jornadaActual}'),
+          liga: widget.liga,
+          yo: _yo,
+          miembros: widget.miembros,
+        ),
+      1 => TablaTab(
+          liga: widget.liga,
+          miembros: widget.miembros,
+          uid: widget.uid,
+        ),
+      _ => HistorialTab(
+          liga: widget.liga,
+          miembros: widget.miembros,
+          uid: widget.uid,
+        ),
+    };
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.liga.nombre)),
+      body: SafeArea(child: cuerpo),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _pestana,
+        onDestinationSelected: (i) => setState(() => _pestana = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.sports_soccer_outlined),
+            selectedIcon: Icon(Icons.sports_soccer),
+            label: 'Jornada',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.leaderboard_outlined),
+            selectedIcon: Icon(Icons.leaderboard),
+            label: 'Tabla',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history),
+            label: 'Historial',
+          ),
+        ],
+      ),
+    );
+  }
+}

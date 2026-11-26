@@ -140,7 +140,9 @@ service cloud.firestore {
             && n.estado in ['vivo', 'eliminado']
             && (n.estado == 'eliminado' || n.vidas > 0)
             && n.equiposUsados is list && n.equiposUsados.size() <= 20
-            && (!('eliminadoEn' in n) || n.eliminadoEn is int);
+            && (!('eliminadoEn' in n) || n.eliminadoEn is int)
+            // Vidas de revivida ("last dance"): solo booleano.
+            && (!('revivido' in n) || n.revivido is bool);
         }
 
         allow read: if canSeeLeague(L);
@@ -162,7 +164,7 @@ service cloud.firestore {
         allow update: if
           // a) El admin resuelve la jornada: vidas, estado, equipos usados.
           (isOwner(L)
-            && changedOnly(['estado', 'vidas', 'equiposUsados', 'eliminadoEn'])
+            && changedOnly(['estado', 'vidas', 'equiposUsados', 'eliminadoEn', 'revivido'])
             && validMemberState())
           ||
           // b) El jugador abandona: solo puede pasar de vivo a eliminado.

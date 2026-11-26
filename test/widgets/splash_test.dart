@@ -14,6 +14,7 @@ Repositorios _falsos() =>
       usuarios: FakeUsuarios(),
       ligas: FakeLigas(),
       jornada: FakeJornada(),
+      admin: FakeAdmin(FakeJornada()),
     );
 
 void main() {

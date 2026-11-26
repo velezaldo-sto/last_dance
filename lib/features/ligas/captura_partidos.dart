@@ -25,6 +25,7 @@ class CapturaPartidos extends StatefulWidget {
     required this.textoBoton,
     required this.onGuardar,
     this.jornadaInicial,
+    this.jornadaMinima = 1,
     this.error,
     this.ocupado = false,
   });
@@ -34,6 +35,10 @@ class CapturaPartidos extends StatefulWidget {
 
   /// Jornada de la Premier sugerida (por ejemplo, la anterior + 1).
   final int? jornadaInicial;
+
+  /// La jornada de la Premier no puede ser menor (la Premier solo avanza):
+  /// al abrir la siguiente jornada es la anterior + 1.
+  final int jornadaMinima;
   final String? error;
   final bool ocupado;
 
@@ -50,7 +55,12 @@ class CapturaPartidosState extends State<CapturaPartidos> {
   @override
   void initState() {
     super.initState();
-    _jornadaPL = widget.jornadaInicial;
+    final inicial = widget.jornadaInicial;
+    _jornadaPL = inicial != null &&
+            inicial >= widget.jornadaMinima &&
+            inicial <= 38
+        ? inicial
+        : null;
   }
 
   /// Valida todo. Si es válido devuelve los datos; si no, muestra los errores
@@ -142,14 +152,18 @@ class CapturaPartidosState extends State<CapturaPartidos> {
                 initialValue: _jornadaPL,
                 decoration: InputDecoration(
                   labelText: 'Jornada de la Premier',
-                  helperText: 'La jornada real (1 a 38). Con la 38 termina '
-                      'la temporada.',
+                  helperText: widget.jornadaMinima > 1
+                      ? 'La jornada real de la Premier (de '
+                          '${widget.jornadaMinima} a 38). Con la 38 termina '
+                          'la temporada.'
+                      : 'La jornada real (1 a 38). Con la 38 termina '
+                          'la temporada.',
                   helperMaxLines: 2,
                   errorText: _errorJornada,
                   prefixIcon: const Icon(Icons.event_note_outlined),
                 ),
                 items: [
-                  for (var j = 1; j <= 38; j++)
+                  for (var j = widget.jornadaMinima; j <= 38; j++)
                     DropdownMenuItem(value: j, child: Text('Jornada $j')),
                 ],
                 onChanged: widget.ocupado

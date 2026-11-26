@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../data/admin_repository.dart';
 import '../data/auth_repository.dart';
 import '../data/jornada_repository.dart';
 import '../data/ligas_repository.dart';
@@ -14,6 +15,7 @@ class Dependencias extends InheritedWidget {
     required this.usuarios,
     required this.ligas,
     required this.jornada,
+    required this.admin,
     required super.child,
   });
 
@@ -21,6 +23,7 @@ class Dependencias extends InheritedWidget {
   final UsuariosRepository usuarios;
   final LigasRepository ligas;
   final JornadaRepository jornada;
+  final AdminRepository admin;
 
   static Dependencias of(BuildContext context) {
     final d = context.dependOnInheritedWidgetOfExactType<Dependencias>();
@@ -33,7 +36,8 @@ class Dependencias extends InheritedWidget {
       auth != oldWidget.auth ||
       usuarios != oldWidget.usuarios ||
       ligas != oldWidget.ligas ||
-      jornada != oldWidget.jornada;
+      jornada != oldWidget.jornada ||
+      admin != oldWidget.admin;
 }
 
 /// Crea los repositorios reales. Se llama después de inicializar Firebase.
@@ -42,6 +46,7 @@ typedef Repositorios = ({
   UsuariosRepository usuarios,
   LigasRepository ligas,
   JornadaRepository jornada,
+  AdminRepository admin,
 });
 
 typedef CrearDependencias = Repositorios Function();
@@ -52,4 +57,5 @@ Repositorios dependenciasFirebase() =>
       usuarios: FirestoreUsuariosRepository(),
       ligas: FirestoreLigasRepository(),
       jornada: FirestoreJornadaRepository(),
+      admin: FirestoreAdminRepository(),
     );

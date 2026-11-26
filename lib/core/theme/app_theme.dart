@@ -190,6 +190,26 @@ abstract final class AppTheme {
           ),
         ),
       ),
+      // Chips de opción (resultados del admin): seleccionado en verde.
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColores.superficieAlta,
+        selectedColor: AppColores.primario,
+        disabledColor: AppColores.superficie,
+        checkmarkColor: AppColores.textoSobrePrimario,
+        // Texto oscuro sobre verde (14:1) y blanco sobre gris; nunca blanco
+        // sobre verde, que no cumple contraste.
+        labelStyle: textTheme.labelLarge?.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected)
+                ? AppColores.textoSobrePrimario
+                : s.contains(WidgetState.disabled)
+                    ? AppColores.textoSecundario
+                    : AppColores.texto,
+          ),
+        ),
+        side: const BorderSide(color: AppColores.borde),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
       listTileTheme: const ListTileThemeData(
         iconColor: AppColores.textoSecundario,
         minTileHeight: minTactil,

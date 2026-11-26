@@ -192,7 +192,8 @@ class _JornadaTabState extends State<JornadaTab> {
           ),
         ],
         const SizedBox(height: 16),
-        ..._avisosDeEstado(ronda, yo, puede, disponibles, pick),
+        ..._avisosDeEstado(
+            ronda, yo, puede, disponibles, pick, partidoDe(pick?.matchId)),
         Text(
           'Partidos',
           style:
@@ -229,6 +230,7 @@ class _JornadaTabState extends State<JornadaTab> {
     bool puede,
     Set<String> disponibles,
     Pick? pick,
+    Partido? partidoDelPick,
   ) {
     final avisos = <Widget>[];
     void agregar(IconData icono, String texto, {Color? color}) {
@@ -252,6 +254,21 @@ class _JornadaTabState extends State<JornadaTab> {
         Icons.warning_amber_rounded,
         'Ninguno de tus equipos disponibles juega esta jornada. Por la regla '
         'del juego, perderás una vida al resolverse.',
+        color: AppColores.dorado,
+      );
+    }
+    if (pick != null &&
+        partidoDelPick?.resultado == Resultado.suspendido &&
+        ronda.status != EstadoRonda.resuelta) {
+      // Regla 15: el partido de mi pick se suspendió.
+      agregar(
+        Icons.shield_outlined,
+        puede
+            ? 'Tu partido se suspendió. Si te quedas con este pick, no pierdes '
+                'vida y el equipo no cuenta como usado. También puedes '
+                'cambiarlo antes del cierre.'
+            : 'Tu partido se suspendió: no pierdes vida y el equipo no cuenta '
+                'como usado.',
         color: AppColores.dorado,
       );
     }

@@ -7,11 +7,13 @@ import 'package:last_dance/app/app.dart' show localeApp;
 import 'package:last_dance/app/dependencias.dart';
 import 'package:last_dance/core/errores.dart';
 import 'package:last_dance/core/theme/app_theme.dart';
+import 'package:last_dance/data/admin_repository.dart';
 import 'package:last_dance/data/auth_repository.dart';
 import 'package:last_dance/data/jornada_repository.dart';
 import 'package:last_dance/data/ligas_repository.dart';
 import 'package:last_dance/data/modelos.dart';
 import 'package:last_dance/logic/partidos.dart';
+import 'package:last_dance/logic/resolucion.dart';
 import 'package:last_dance/data/usuarios_repository.dart';
 
 /// Auth falso en memoria para pruebas de widgets.
@@ -173,6 +175,7 @@ Widget envolver(
   FakeUsuarios? usuarios,
   FakeLigas? ligas,
   FakeJornada? jornada,
+  FakeAdmin? admin,
 }) =>
     MaterialApp(
       theme: AppTheme.oscuro,
@@ -185,6 +188,7 @@ Widget envolver(
         usuarios: usuarios ?? FakeUsuarios(),
         ligas: ligas ?? FakeLigas(),
         jornada: jornada ?? FakeJornada(),
+        admin: admin ?? FakeAdmin(jornada ?? FakeJornada()),
         child: child!,
       ),
       home: hijo,
@@ -437,5 +441,87 @@ class FakeJornada implements JornadaRepository {
     if (sinConexion) {
       throw const ErrorApp(MensajesPick.sinConexion, codigo: 'timeout');
     }
+  }
+}
+
+/// Admin falso: aplica los cambios sobre la [FakeJornada] para que las
+/// pantallas los vean en tiempo real.
+class FakeAdmin implements AdminRepository {
+  FakeAdmin(this.jornada);
+
+  final FakeJornada jornada;
+  final llamadas = <String>[];
+  ErrorApp? siguienteError;
+
+  void _quizaFallar() {
+    final e = siguienteError;
+    if (e != null) {
+      siguienteError = null;
+      throw e;
+    }
+  }
+
+  void _cambiarRonda(String l, int n, EstadoRonda s) {
+    final r = jornada.rondasPorLiga[l]![n]!;
+    jornada.rondasPorLiga[l]![n] = Ronda(
+      numero: r.numero,
+      jornadaPL: r.jornadaPL,
+      cierre: r.cierre,
+      status: s,
+      vivosAlInicio: r.vivosAlInicio,
+    );
+    jornada.notificar();
+  }
+
+  @override
+  Future<void> cerrarJornada(String leagueId, int numero) async {
+    llamadas.add('cerrar:$numero');
+    _quizaFallar();
+    _cambiarRonda(leagueId, numero, EstadoRonda.cerrada);
+  }
+
+  @override
+  Future<void> guardarResultado(
+      String leagueId, int numero, String matchId, Resultado resultado) async {
+    llamadas.add('resultado:$matchId:${resultado.name}');
+    _quizaFallar();
+    final lista = jornada.partidosPorRonda['$leagueId/$numero']!;
+    final i = lista.indexWhere((p) => p.id == matchId);
+    final p = lista[i];
+    lista[i] = Partido(
+      id: p.id,
+      local: p.local,
+      visitante: p.visitante,
+      kickoff: p.kickoff,
+      resultado: resultado,
+    );
+    jornada.notificar();
+  }
+
+  @override
+  Future<Resolucion> resolverJornada(String leagueId, int numero) async {
+    llamadas.add('resolver:$numero');
+    _quizaFallar();
+    _cambiarRonda(leagueId, numero, EstadoRonda.resuelta);
+    return const Resolucion(
+      cambios: {},
+      desenlaces: {},
+      vidasAntes: {},
+      revivida: false,
+      entraFaseFinal: false,
+      finaliza: false,
+      ganadores: [],
+    );
+  }
+
+  @override
+  Future<void> abrirJornada({
+    required String leagueId,
+    required int numero,
+    required int jornadaPL,
+    required List<PartidoBorrador> partidos,
+  }) async {
+    llamadas.add('abrir:$numero:$jornadaPL:${partidos.length}');
+    _quizaFallar();
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/modelos.dart';
+import '../admin/panel_admin_screen.dart';
 import 'historial_tab.dart';
 import 'jornada_tab.dart';
 import 'tabla_tab.dart';
@@ -58,7 +59,22 @@ class _LigaEnCursoScreenState extends State<LigaEnCursoScreen> {
         ),
     };
     return Scaffold(
-      appBar: AppBar(title: Text(widget.liga.nombre)),
+      appBar: AppBar(
+        title: Text(widget.liga.nombre),
+        actions: [
+          // Solo el admin ve el panel; las reglas son las que protegen.
+          if (widget.liga.esAdmin(widget.uid))
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PanelAdminScreen(leagueId: widget.liga.id),
+                ),
+              ),
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+              label: const Text('Admin'),
+            ),
+        ],
+      ),
       body: SafeArea(child: cuerpo),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _pestana,

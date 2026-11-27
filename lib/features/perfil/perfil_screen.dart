@@ -5,9 +5,12 @@ import '../../core/errores.dart';
 import '../../core/logger.dart';
 import '../../core/validadores.dart';
 import '../../data/auth_repository.dart';
+import '../../data/modelos.dart';
 import '../../data/usuarios_repository.dart';
 import '../../widgets/estados.dart';
+import '../../widgets/estado_liga_etiqueta.dart';
 import '../../widgets/formulario.dart';
+import '../ligas/abandonar.dart';
 
 /// Perfil: nombre (en tiempo real), correo y cerrar sesión.
 ///
@@ -135,6 +138,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                     );
                   }
                   return _ContenidoPerfil(
+                    uid: widget.usuario.uid,
                     nombre: perfil.nombre,
                     correo: widget.usuario.correo,
                     onEditar: () =>
@@ -150,12 +154,14 @@ class _PerfilScreenState extends State<PerfilScreen> {
 
 class _ContenidoPerfil extends StatelessWidget {
   const _ContenidoPerfil({
+    required this.uid,
     required this.nombre,
     required this.correo,
     required this.onEditar,
     required this.onCerrarSesion,
   });
 
+  final String uid;
   final String nombre;
   final String correo;
   final VoidCallback onEditar;
@@ -213,6 +219,8 @@ class _ContenidoPerfil extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 24),
+        _LigasActivas(uid: uid),
         const SizedBox(height: 32),
         OutlinedButton.icon(
           onPressed: onCerrarSesion,
@@ -326,6 +334,98 @@ class _DialogoNombreState extends State<_DialogoNombre> {
                   child: CircularProgressIndicator(strokeWidth: 2.5),
                 )
               : const Text('Guardar'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Ligas en las que sigo vivo o inscrito, con "Abandonar" (regla 22).
+class _LigasActivas extends StatefulWidget {
+  const _LigasActivas({required this.uid});
+
+  final String uid;
+
+  @override
+  State<_LigasActivas> createState() => _LigasActivasState();
+}
+
+class _LigasActivasState extends State<_LigasActivas> {
+  Stream<List<ResumenLiga>>? _ligas;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ligas ??= Dependencias.of(context).ligas.misLigas(widget.uid);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Mis ligas activas',
+            style: tema.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        StreamBuilder<List<ResumenLiga>>(
+          stream: _ligas,
+          builder: (context, s) {
+            if (s.hasError) {
+              final e = s.error;
+              return Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                        e is ErrorApp ? e.mensaje : MensajesError.generico),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() => _ligas =
+                        Dependencias.of(context).ligas.misLigas(widget.uid)),
+                    child: const Text('Reintentar'),
+                  ),
+                ],
+              );
+            }
+            if (!s.hasData) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final activas = s.data!
+                .where((r) =>
+                    r.yo.vivo && r.liga.status != EstadoLiga.finalizada)
+                .toList();
+            if (activas.isEmpty) {
+              return Text(
+                'No estás jugando en ninguna liga ahora.',
+                style: tema.textTheme.bodyMedium
+                    ?.copyWith(color: tema.colorScheme.onSurfaceVariant),
+              );
+            }
+            return Column(
+              children: [
+                for (final r in activas)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      title: Text(r.liga.nombre,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: EstadoLigaEtiqueta(liga: r.liga),
+                      trailing: TextButton(
+                        style: TextButton.styleFrom(
+                            foregroundColor: tema.colorScheme.error),
+                        onPressed: () => confirmarYAbandonar(context,
+                            liga: r.liga, uid: widget.uid),
+                        child: const Text('Abandonar'),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ],
     );

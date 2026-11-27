@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../data/modelos.dart';
 import '../admin/panel_admin_screen.dart';
+import '../ligas/abandonar.dart';
 import 'historial_tab.dart';
 import 'jornada_tab.dart';
+import 'resultado_tab.dart';
 import 'tabla_tab.dart';
 
 /// Liga iniciada: pestañas Jornada (principal), Tabla e Historial.
@@ -36,9 +38,19 @@ class _LigaEnCursoScreenState extends State<LigaEnCursoScreen> {
     return null;
   }
 
+  bool get _finalizada => widget.liga.status == EstadoLiga.finalizada;
+
   @override
   Widget build(BuildContext context) {
+    final yo = _yo;
     final cuerpo = switch (_pestana) {
+      0 when _finalizada => ResultadoTab(
+          liga: widget.liga,
+          miembros: widget.miembros,
+          uid: widget.uid,
+          onVerTabla: () => setState(() => _pestana = 1),
+          onVerHistorial: () => setState(() => _pestana = 2),
+        ),
       0 => JornadaTab(
           // La llave cambia con la jornada: al abrirse la siguiente, la
           // pestaña se vuelve a suscribir a la jornada nueva.
@@ -73,24 +85,46 @@ class _LigaEnCursoScreenState extends State<LigaEnCursoScreen> {
               icon: const Icon(Icons.admin_panel_settings_outlined),
               label: const Text('Admin'),
             ),
+          if (yo != null && yo.vivo && !_finalizada)
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones',
+              onSelected: (_) => confirmarYAbandonar(context,
+                  liga: widget.liga, uid: widget.uid),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'abandonar',
+                  child: ListTile(
+                    leading: Icon(Icons.logout),
+                    title: Text('Abandonar liga'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
       body: SafeArea(child: cuerpo),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _pestana,
         onDestinationSelected: (i) => setState(() => _pestana = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.sports_soccer_outlined),
-            selectedIcon: Icon(Icons.sports_soccer),
-            label: 'Jornada',
-          ),
-          NavigationDestination(
+        destinations: [
+          _finalizada
+              ? const NavigationDestination(
+                  icon: Icon(Icons.emoji_events_outlined),
+                  selectedIcon: Icon(Icons.emoji_events),
+                  label: 'Resultado',
+                )
+              : const NavigationDestination(
+                  icon: Icon(Icons.sports_soccer_outlined),
+                  selectedIcon: Icon(Icons.sports_soccer),
+                  label: 'Jornada',
+                ),
+          const NavigationDestination(
             icon: Icon(Icons.leaderboard_outlined),
             selectedIcon: Icon(Icons.leaderboard),
             label: 'Tabla',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.history),
             label: 'Historial',
           ),

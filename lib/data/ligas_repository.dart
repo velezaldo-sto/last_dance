@@ -43,6 +43,15 @@ abstract class LigasRepository {
     required String codigo,
   });
 
+  /// Abandonar la liga (regla 22): quedo eliminado, conservo mis vidas y mi
+  /// historial, y no puedo volver a unirme. [jornada] es la jornada actual
+  /// de la liga (0 si sigue en inscripción).
+  Future<void> abandonar({
+    required String leagueId,
+    required String uid,
+    required int jornada,
+  });
+
   /// Inicia la liga: estado en curso, jornada 1 y sus partidos, en un batch.
   /// [jugadoresEsperados] son los uids que el admin confirmó en pantalla; si
   /// la lista del servidor cambió, se cancela para que vuelva a confirmar.
@@ -303,6 +312,26 @@ class FirestoreLigasRepository implements LigasRepository {
       // liga ya no está en inscripción.
       throw _traducir(e,
           permisoDenegado: 'Esta liga ya empezó y no acepta jugadores nuevos.');
+    }
+  }
+
+  @override
+  Future<void> abandonar({
+    required String leagueId,
+    required String uid,
+    required int jornada,
+  }) async {
+    try {
+      // Las reglas solo permiten pasar de vivo a eliminado y tocar estos dos
+      // campos; las vidas no cambian.
+      await _miembros(leagueId).doc(uid).update({
+        'estado': 'eliminado',
+        'eliminadoEn': jornada,
+      }).timeout(confirmacion);
+    } catch (e) {
+      throw _traducir(e,
+          permisoDenegado: 'No se pudo abandonar la liga. Puede que ya no '
+              'estés vivo en ella.');
     }
   }
 

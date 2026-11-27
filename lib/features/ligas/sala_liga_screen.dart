@@ -9,6 +9,7 @@ import '../../data/modelos.dart';
 import '../../widgets/estado_liga_etiqueta.dart';
 import '../../widgets/estados.dart';
 import '../jornada/liga_en_curso_screen.dart';
+import 'abandonar.dart';
 import 'iniciar_liga_screen.dart';
 
 /// Sala de la liga. En inscripción: código, contador e inscritos en tiempo
@@ -53,6 +54,7 @@ class _SalaLigaScreenState extends State<SalaLigaScreen> {
             final error = sLiga.error ?? sMiembros.error;
             Widget cuerpo;
             Widget? abajo;
+            List<Widget> acciones = const [];
             String titulo = 'Liga';
             if (error != null) {
               cuerpo = EstadoError(
@@ -78,6 +80,27 @@ class _SalaLigaScreenState extends State<SalaLigaScreen> {
                     liga: liga, miembros: miembros, uid: widget.uid);
                 abajo = _AccionesInscripcion(
                     liga: liga, miembros: miembros, uid: widget.uid);
+                final yoVivo =
+                    miembros.any((m) => m.uid == widget.uid && m.vivo);
+                if (yoVivo) {
+                  acciones = [
+                    PopupMenuButton<String>(
+                      tooltip: 'Más opciones',
+                      onSelected: (_) => confirmarYAbandonar(context,
+                          liga: liga, uid: widget.uid),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'abandonar',
+                          child: ListTile(
+                            leading: Icon(Icons.logout),
+                            title: Text('Abandonar liga'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ];
+                }
               } else {
                 // Liga iniciada: Jornada, Tabla e Historial.
                 return LigaEnCursoScreen(
@@ -85,7 +108,7 @@ class _SalaLigaScreenState extends State<SalaLigaScreen> {
               }
             }
             return Scaffold(
-              appBar: AppBar(title: Text(titulo)),
+              appBar: AppBar(title: Text(titulo), actions: acciones),
               body: SafeArea(child: cuerpo),
               bottomNavigationBar: abajo,
             );

@@ -26,7 +26,9 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        return ios;
+        throw UnsupportedError(
+          'Last Dance es solo para Android.',
+        );
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -55,14 +57,5 @@ class DefaultFirebaseOptions {
     messagingSenderId: '103579903744',
     projectId: 'last-dance-c0d7f',
     storageBucket: 'last-dance-c0d7f.firebasestorage.app',
-  );
-
-  static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAX7T9yWcTXFQCM2XtFzSwVKdIDYwJaHOQ',
-    appId: '1:103579903744:ios:8c8e239e68711e2b99b5e5',
-    messagingSenderId: '103579903744',
-    projectId: 'last-dance-c0d7f',
-    storageBucket: 'last-dance-c0d7f.firebasestorage.app',
-    iosBundleId: 'com.example.lastDance',
   );
 }

@@ -12,8 +12,7 @@
         "lib/firebase_options.dart": {
           "projectId": "last-dance-c0d7f",
           "configurations": {
-            "android": "1:103579903744:android:29f72c9f6172d6ac99b5e5",
-            "ios": "1:103579903744:ios:8c8e239e68711e2b99b5e5"
+            "android": "1:103579903744:android:29f72c9f6172d6ac99b5e5"
           }
         }
       }

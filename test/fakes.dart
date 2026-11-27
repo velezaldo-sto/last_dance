@@ -320,6 +320,30 @@ class FakeLigas implements LigasRepository {
   }
 
   @override
+  Future<void> abandonar({
+    required String leagueId,
+    required String uid,
+    required int jornada,
+  }) async {
+    llamadas.add('abandonar:$leagueId:$jornada');
+    _quizaFallar();
+    final lista = miembrosPorLiga[leagueId]!;
+    final i = lista.indexWhere((m) => m.uid == uid);
+    final m = lista[i];
+    lista[i] = Miembro(
+      uid: m.uid,
+      leagueId: m.leagueId,
+      nombre: m.nombre,
+      vivo: false,
+      vidas: m.vidas,
+      equiposUsados: m.equiposUsados,
+      eliminadoEn: jornada,
+      joinedAt: m.joinedAt,
+    );
+    notificar();
+  }
+
+  @override
   Future<void> iniciarLiga({
     required String leagueId,
     required int jornadaPL,
